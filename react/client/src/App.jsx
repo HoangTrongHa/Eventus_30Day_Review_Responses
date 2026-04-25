@@ -1,7 +1,34 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import dayjs from "dayjs";
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  Container,
+  FormControl,
+  FormControlLabel,
+  FormGroup,
+  FormHelperText,
+  FormLabel,
+  Grid,
+  Paper,
+  Radio,
+  RadioGroup,
+  Stack,
+  TextField,
+  Typography
+} from "@mui/material";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import SendRoundedIcon from "@mui/icons-material/SendRounded";
 
 const GOOGLE_SCRIPT_URL = import.meta.env.VITE_GOOGLE_SCRIPT_URL || "";
+const MIN_SHORT_TEXT = 2;
+const MIN_LONG_TEXT = 10;
+const MAX_LONG_TEXT = 2000;
 
 const confidenceOptions = [
   "Rất confident - có thể làm độc lập",
@@ -42,42 +69,125 @@ const initialFormData = {
   q21_otherSharing: ""
 };
 
-const requiredFields = [
-  { key: "fullName", label: "Họ tên" },
-  { key: "position", label: "Vị trí" },
-  { key: "manager", label: "Manager trực tiếp" },
-  { key: "startDate", label: "Ngày bắt đầu" },
-  { key: "q5_learnings", label: "Câu 5" },
-  { key: "q6_goodTasks", label: "Câu 6" },
-  { key: "q7_hardTasks", label: "Câu 7" },
-  { key: "q8_confidence", label: "Câu 8" },
-  { key: "q9_bestThing", label: "Câu 9" },
-  { key: "q18_nextSkill", label: "Câu 18" },
-  { key: "q20_next60Days", label: "Câu 20" }
-];
+const validators = {
+  fullName: (value) => {
+    const text = normalizeText(value);
+    if (!text) return "Họ tên là trường bắt buộc.";
+    if (text.length < MIN_SHORT_TEXT) return "Họ tên cần ít nhất 2 ký tự.";
+    return "";
+  },
+  position: (value) => {
+    const text = normalizeText(value);
+    if (!text) return "Vị trí là trường bắt buộc.";
+    if (text.length < MIN_SHORT_TEXT) return "Vị trí cần ít nhất 2 ký tự.";
+    return "";
+  },
+  manager: (value) => {
+    const text = normalizeText(value);
+    if (!text) return "Manager trực tiếp là trường bắt buộc.";
+    if (text.length < MIN_SHORT_TEXT) return "Manager trực tiếp cần ít nhất 2 ký tự.";
+    return "";
+  },
+  startDate: (value) => {
+    const text = normalizeText(value);
+    if (!text) return "Ngày bắt đầu là trường bắt buộc.";
+    const parsed = dayjs(text, "YYYY-MM-DD", true);
+    if (!parsed.isValid()) return "Ngày bắt đầu không hợp lệ.";
+    if (parsed.isAfter(dayjs(), "day")) return "Ngày bắt đầu không thể ở tương lai.";
+    return "";
+  },
+  q5_learnings: (value) => validateRequiredLongText(value, "Câu 5"),
+  q6_goodTasks: (value) => validateRequiredLongText(value, "Câu 6"),
+  q7_hardTasks: (value) => validateRequiredLongText(value, "Câu 7"),
+  q8_confidence: (value) => {
+    if (!normalizeText(value)) return "Câu 8 là trường bắt buộc.";
+    if (!confidenceOptions.includes(value)) return "Giá trị confidence không hợp lệ.";
+    return "";
+  },
+  q9_bestThing: (value) => validateRequiredLongText(value, "Câu 9"),
+  q10_commonDifficulties: (value) => validateOptionalLongText(value),
+  q11_improvementIdeas: (value) => validateOptionalLongText(value),
+  q12_eventusDifference: (value) => validateOptionalLongText(value),
+  q13_questionedProcess: (value) => validateOptionalLongText(value),
+  q14_firstStory: (value) => validateOptionalLongText(value),
+  q15_expectationGap: (value) => validateOptionalLongText(value),
+  q16_partnerImpression: (value) => validateOptionalLongText(value),
+  q17_customerWish: (value) => validateOptionalLongText(value),
+  q18_nextSkill: (value) => validateRequiredLongText(value, "Câu 18"),
+  q20_next60Days: (value) => validateRequiredLongText(value, "Câu 20"),
+  q21_otherSharing: (value) => validateOptionalLongText(value)
+};
 
-function isEmpty(value) {
-  if (Array.isArray(value)) {
-    return value.length === 0;
-  }
-  return !String(value ?? "").trim();
+function normalizeText(value) {
+  return String(value ?? "").trim().replace(/\s+/g, " ");
+}
+
+function validateRequiredLongText(value, label) {
+  const text = normalizeText(value);
+  if (!text) return `${label} là trường bắt buộc.`;
+  if (text.length < MIN_LONG_TEXT) return `${label} cần ít nhất ${MIN_LONG_TEXT} ký tự.`;
+  if (text.length > MAX_LONG_TEXT) return `Nội dung quá dài (tối đa ${MAX_LONG_TEXT} ký tự).`;
+  return "";
+}
+
+function validateOptionalLongText(value) {
+  const text = normalizeText(value);
+  if (!text) return "";
+  if (text.length > MAX_LONG_TEXT) return `Nội dung quá dài (tối đa ${MAX_LONG_TEXT} ký tự).`;
+  return "";
+}
+
+function validateForm(data) {
+  const nextErrors = {};
+  Object.keys(validators).forEach((key) => {
+    const message = validators[key](data[key], data);
+    if (message) {
+      nextErrors[key] = message;
+    }
+  });
+  return nextErrors;
 }
 
 function App() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState(initialFormData);
   const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
   const [submitState, setSubmitState] = useState("idle");
   const [submitMessage, setSubmitMessage] = useState("");
 
-  const missingRequired = useMemo(
-    () => requiredFields.filter((field) => isEmpty(formData[field.key])),
-    [formData]
-  );
+  const validateAndSetField = (key, nextData, forceTouched = false) => {
+    const shouldValidate = forceTouched || touched[key];
+    if (!shouldValidate || !validators[key]) return;
+
+    const message = validators[key](nextData[key], nextData);
+    setErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[key] = message;
+      else delete next[key];
+      return next;
+    });
+  };
 
   const handleChange = (key, value) => {
-    setFormData((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => ({ ...prev, [key]: false }));
+    const markTouched = !touched[key];
+    if (markTouched) {
+      setTouched((prev) => ({ ...prev, [key]: true }));
+    }
+
+    setFormData((prev) => {
+      const nextData = { ...prev, [key]: value };
+      validateAndSetField(key, nextData, true);
+      return nextData;
+    });
+  };
+
+  const handleBlur = (key) => {
+    if (!touched[key]) {
+      setTouched((prev) => ({ ...prev, [key]: true }));
+    }
+    const nextData = formData;
+    validateAndSetField(key, nextData, true);
   };
 
   const handleTeamToggle = (team) => {
@@ -93,14 +203,18 @@ function App() {
   const onSubmit = async (event) => {
     event.preventDefault();
 
-    if (missingRequired.length > 0) {
-      const nextErrors = {};
-      missingRequired.forEach((field) => {
-        nextErrors[field.key] = true;
-      });
-      setErrors(nextErrors);
+    const allTouched = Object.keys(validators).reduce((acc, key) => {
+      acc[key] = true;
+      return acc;
+    }, {});
+    setTouched(allTouched);
+
+    const validationErrors = validateForm(formData);
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
       setSubmitState("error");
-      setSubmitMessage(`Thiếu ${missingRequired.length} trường bắt buộc.`);
+      setSubmitMessage("Vui lòng kiểm tra lại các trường đang báo lỗi.");
       return;
     }
 
@@ -139,16 +253,16 @@ function App() {
         throw new Error(payload.error || "Google Apps Script từ chối dữ liệu.");
       }
 
-      const rowNumber = payload.google?.rowNumber;
-      const finalRowNumber = rowNumber ?? payload.rowNumber ?? "";
+      const finalRowNumber = payload.rowNumber ?? "";
       setFormData(initialFormData);
       setErrors({});
+      setTouched({});
       setSubmitState("idle");
       setSubmitMessage("");
 
       const query = new URLSearchParams({
         id: submission.id,
-        row: String(finalRowNumber || "")
+        row: String(finalRowNumber)
       });
       navigate(`/success?${query.toString()}`);
     } catch (error) {
@@ -158,243 +272,341 @@ function App() {
   };
 
   return (
-    <div className="page">
-      <div className="container">
-        <header className="card hero">
-          <h1>EVENTUS - Bài Thu Hoạch 30 Ngày</h1>
-          <p>
-            Chia sẻ trải nghiệm và góc nhìn của bạn sau 30 ngày đầu tiên tại
-            Eventus.
-          </p>
-          <p className="note">
-            Đây là cơ hội để công ty học hỏi từ góc nhìn fresh của bạn. Hãy chia
-            sẻ thẳng thắn để Eventus phát triển tốt hơn.
-          </p>
-        </header>
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+        <Paper
+          elevation={0}
+          sx={{
+            p: { xs: 2.5, md: 4 },
+            borderRadius: 4,
+            background: "linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 52%, #0f766e 100%)",
+            color: "white",
+            mb: 3
+          }}
+        >
+          <Typography variant="h4" fontWeight={800} gutterBottom>
+            EVENTUS - Bài Thu Hoạch 30 Ngày
+          </Typography>
+          <Typography sx={{ opacity: 0.95 }}>
+            Chia sẻ trải nghiệm và góc nhìn của bạn sau 30 ngày đầu tiên tại Eventus.
+          </Typography>
+          <Alert
+            severity="info"
+            sx={{
+              mt: 2,
+              bgcolor: "rgba(255,255,255,0.15)",
+              color: "white",
+              "& .MuiAlert-icon": { color: "white" }
+            }}
+          >
+            Đây là cơ hội để công ty học hỏi từ góc nhìn fresh của bạn. Hãy chia sẻ thẳng thắn để
+            Eventus phát triển tốt hơn.
+          </Alert>
+        </Paper>
 
-        <form onSubmit={onSubmit}>
-          <section className="card">
-            <h2>👤 Thông tin cơ bản</h2>
-            <div className="grid two">
-              <Input
-                label="Họ tên"
-                required
-                value={formData.fullName}
-                onChange={(v) => handleChange("fullName", v)}
-                error={errors.fullName}
-              />
-              <Input
-                label="Vị trí"
-                required
-                value={formData.position}
-                onChange={(v) => handleChange("position", v)}
-                error={errors.position}
-              />
-              <Input
-                label="Manager trực tiếp"
-                required
-                value={formData.manager}
-                onChange={(v) => handleChange("manager", v)}
-                error={errors.manager}
-              />
-              <Input
-                label="Ngày bắt đầu"
-                type="date"
-                required
-                value={formData.startDate}
-                onChange={(v) => handleChange("startDate", v)}
-                error={errors.startDate}
-              />
-            </div>
-          </section>
+        <Box component="form" onSubmit={onSubmit}>
+          <SectionCard title="👤 Thông tin cơ bản">
+            <Grid container spacing={2}>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  label="Họ tên"
+                  required
+                  fullWidth
+                  value={formData.fullName}
+                  onChange={(e) => handleChange("fullName", e.target.value)}
+                  onBlur={() => handleBlur("fullName")}
+                  error={Boolean(errors.fullName)}
+                  helperText={errors.fullName || " "}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  label="Vị trí"
+                  required
+                  fullWidth
+                  value={formData.position}
+                  onChange={(e) => handleChange("position", e.target.value)}
+                  onBlur={() => handleBlur("position")}
+                  error={Boolean(errors.position)}
+                  helperText={errors.position || " "}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <TextField
+                  label="Manager trực tiếp"
+                  required
+                  fullWidth
+                  value={formData.manager}
+                  onChange={(e) => handleChange("manager", e.target.value)}
+                  onBlur={() => handleBlur("manager")}
+                  error={Boolean(errors.manager)}
+                  helperText={errors.manager || " "}
+                />
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <DatePicker
+                  label="Ngày bắt đầu"
+                  value={formData.startDate ? dayjs(formData.startDate, "YYYY-MM-DD", true) : null}
+                  onChange={(newValue) => {
+                    const nextValue =
+                      newValue && dayjs(newValue).isValid()
+                        ? dayjs(newValue).format("YYYY-MM-DD")
+                        : "";
+                    handleChange("startDate", nextValue);
+                  }}
+                  disableFuture
+                  slotProps={{
+                    textField: {
+                      required: true,
+                      fullWidth: true,
+                      onBlur: () => handleBlur("startDate"),
+                      error: Boolean(errors.startDate),
+                      helperText: errors.startDate || " "
+                    }
+                  }}
+                />
+              </Grid>
+            </Grid>
+          </SectionCard>
 
-          <section className="card">
-            <h2>🌟 Journey của em (40%)</h2>
-            <Textarea
-              label="5. Ba điều em học được nhiều nhất trong 30 ngày qua?"
-              required
-              value={formData.q5_learnings}
-              onChange={(v) => handleChange("q5_learnings", v)}
-              error={errors.q5_learnings}
-            />
-            <Textarea
-              label="6. Task nào em thấy mình làm tốt?"
-              required
-              value={formData.q6_goodTasks}
-              onChange={(v) => handleChange("q6_goodTasks", v)}
-              error={errors.q6_goodTasks}
-            />
-            <Textarea
-              label="7. Task nào còn khó khăn?"
-              required
-              value={formData.q7_hardTasks}
-              onChange={(v) => handleChange("q7_hardTasks", v)}
-              error={errors.q7_hardTasks}
-            />
-            <div className="field">
-              <label className="label required">
-                8. Em có cảm thấy confident với công việc hiện tại không?
-              </label>
-              <div className="choices">
-                {confidenceOptions.map((option) => (
-                  <label key={option} className="choice">
-                    <input
-                      type="radio"
-                      name="q8_confidence"
-                      checked={formData.q8_confidence === option}
-                      onChange={() => handleChange("q8_confidence", option)}
+          <SectionCard title="🌟 Journey của em (40%)">
+            <Stack spacing={2}>
+              <MultiLineField
+                label="5. Ba điều em học được nhiều nhất trong 30 ngày qua?"
+                required
+                value={formData.q5_learnings}
+                onChange={(v) => handleChange("q5_learnings", v)}
+                onBlur={() => handleBlur("q5_learnings")}
+                errorMessage={errors.q5_learnings}
+              />
+              <MultiLineField
+                label="6. Task nào em thấy mình làm tốt?"
+                required
+                value={formData.q6_goodTasks}
+                onChange={(v) => handleChange("q6_goodTasks", v)}
+                onBlur={() => handleBlur("q6_goodTasks")}
+                errorMessage={errors.q6_goodTasks}
+              />
+              <MultiLineField
+                label="7. Task nào còn khó khăn?"
+                required
+                value={formData.q7_hardTasks}
+                onChange={(v) => handleChange("q7_hardTasks", v)}
+                onBlur={() => handleBlur("q7_hardTasks")}
+                errorMessage={errors.q7_hardTasks}
+              />
+              <FormControl error={Boolean(errors.q8_confidence)} required>
+                <FormLabel>8. Em có cảm thấy confident với công việc hiện tại không?</FormLabel>
+                <RadioGroup
+                  value={formData.q8_confidence}
+                  onChange={(e) => handleChange("q8_confidence", e.target.value)}
+                  onBlur={() => handleBlur("q8_confidence")}
+                >
+                  {confidenceOptions.map((option) => (
+                    <FormControlLabel key={option} value={option} control={<Radio />} label={option} />
+                  ))}
+                </RadioGroup>
+                <FormHelperText>{errors.q8_confidence || " "}</FormHelperText>
+              </FormControl>
+            </Stack>
+          </SectionCard>
+
+          <SectionCard title="👀 Quan sát xung quanh (35%)">
+            <Stack spacing={2}>
+              <MultiLineField
+                label="9. Điều gì em thấy hay nhất ở cách làm việc của Eventus?"
+                required
+                value={formData.q9_bestThing}
+                onChange={(v) => handleChange("q9_bestThing", v)}
+                onBlur={() => handleBlur("q9_bestThing")}
+                errorMessage={errors.q9_bestThing}
+              />
+              <MultiLineField
+                label="10. Có việc gì em thấy mọi người hay gặp khó khăn không?"
+                value={formData.q10_commonDifficulties}
+                onChange={(v) => handleChange("q10_commonDifficulties", v)}
+                onBlur={() => handleBlur("q10_commonDifficulties")}
+                errorMessage={errors.q10_commonDifficulties}
+              />
+              <MultiLineField
+                label="11. Em có ý tưởng nhỏ nào để làm việc dễ dàng hơn không?"
+                value={formData.q11_improvementIdeas}
+                onChange={(v) => handleChange("q11_improvementIdeas", v)}
+                onBlur={() => handleBlur("q11_improvementIdeas")}
+                errorMessage={errors.q11_improvementIdeas}
+              />
+            </Stack>
+          </SectionCard>
+
+          <SectionCard title="👁️ Fresh Eyes Questions">
+            <Stack spacing={2}>
+              <MultiLineField
+                label="12. Điều gì em thấy Eventus làm khác so với những chỗ em từng biết/nghe?"
+                value={formData.q12_eventusDifference}
+                onChange={(v) => handleChange("q12_eventusDifference", v)}
+                onBlur={() => handleBlur("q12_eventusDifference")}
+                errorMessage={errors.q12_eventusDifference}
+              />
+              <MultiLineField
+                label="13. Có điều gì em nghĩ 'sao lại làm như vậy nhỉ?' trong 30 ngày qua không?"
+                value={formData.q13_questionedProcess}
+                onChange={(v) => handleChange("q13_questionedProcess", v)}
+                onBlur={() => handleBlur("q13_questionedProcess")}
+                errorMessage={errors.q13_questionedProcess}
+              />
+              <MultiLineField
+                label="14. Nếu bạn em hỏi về Eventus, em sẽ kể điều gì đầu tiên?"
+                value={formData.q14_firstStory}
+                onChange={(v) => handleChange("q14_firstStory", v)}
+                onBlur={() => handleBlur("q14_firstStory")}
+                errorMessage={errors.q14_firstStory}
+              />
+              <MultiLineField
+                label="15. Có thứ gì em mong đợi sẽ có nhưng không thấy, hoặc ngược lại?"
+                value={formData.q15_expectationGap}
+                onChange={(v) => handleChange("q15_expectationGap", v)}
+                onBlur={() => handleBlur("q15_expectationGap")}
+                errorMessage={errors.q15_expectationGap}
+              />
+            </Stack>
+          </SectionCard>
+
+          <SectionCard title="🎯 Nhìn từ bên ngoài vào">
+            <Stack spacing={2}>
+              <MultiLineField
+                label="16. Theo em, khách hàng/đối tác sẽ ấn tượng gì nhất khi làm việc với Eventus?"
+                value={formData.q16_partnerImpression}
+                onChange={(v) => handleChange("q16_partnerImpression", v)}
+                onBlur={() => handleBlur("q16_partnerImpression")}
+                errorMessage={errors.q16_partnerImpression}
+              />
+              <MultiLineField
+                label="17. Có điều gì em thấy 'nếu em là khách hàng thì em sẽ muốn...' không?"
+                value={formData.q17_customerWish}
+                onChange={(v) => handleChange("q17_customerWish", v)}
+                onBlur={() => handleBlur("q17_customerWish")}
+                errorMessage={errors.q17_customerWish}
+              />
+            </Stack>
+          </SectionCard>
+
+          <SectionCard title="🚀 Next Steps (25%)">
+            <Stack spacing={2}>
+              <MultiLineField
+                label="18. Em muốn học skill gì tiếp theo?"
+                required
+                value={formData.q18_nextSkill}
+                onChange={(v) => handleChange("q18_nextSkill", v)}
+                onBlur={() => handleBlur("q18_nextSkill")}
+                errorMessage={errors.q18_nextSkill}
+              />
+              <FormControl>
+                <FormLabel>19. Có team nào em muốn tìm hiểu thêm không?</FormLabel>
+                <FormGroup>
+                  {teamOptions.map((team) => (
+                    <FormControlLabel
+                      key={team}
+                      control={
+                        <Checkbox
+                          checked={formData.q19_interestedTeams.includes(team)}
+                          onChange={() => handleTeamToggle(team)}
+                        />
+                      }
+                      label={team}
                     />
-                    <span>{option}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.q8_confidence && <p className="error">Trường bắt buộc.</p>}
-            </div>
-          </section>
+                  ))}
+                </FormGroup>
+              </FormControl>
+              <MultiLineField
+                label="20. 60 ngày tới em mong muốn gì?"
+                required
+                value={formData.q20_next60Days}
+                onChange={(v) => handleChange("q20_next60Days", v)}
+                onBlur={() => handleBlur("q20_next60Days")}
+                errorMessage={errors.q20_next60Days}
+              />
+              <MultiLineField
+                label="21. Có điều gì khác em muốn chia sẻ không?"
+                value={formData.q21_otherSharing}
+                onChange={(v) => handleChange("q21_otherSharing", v)}
+                onBlur={() => handleBlur("q21_otherSharing")}
+                errorMessage={errors.q21_otherSharing}
+              />
+            </Stack>
+          </SectionCard>
 
-          <section className="card">
-            <h2>👀 Quan sát xung quanh (35%)</h2>
-            <Textarea
-              label="9. Điều gì em thấy hay nhất ở cách làm việc của Eventus?"
-              required
-              value={formData.q9_bestThing}
-              onChange={(v) => handleChange("q9_bestThing", v)}
-              error={errors.q9_bestThing}
-            />
-            <Textarea
-              label="10. Có việc gì em thấy mọi người hay gặp khó khăn không?"
-              value={formData.q10_commonDifficulties}
-              onChange={(v) => handleChange("q10_commonDifficulties", v)}
-            />
-            <Textarea
-              label="11. Em có ý tưởng nhỏ nào để làm việc dễ dàng hơn không?"
-              value={formData.q11_improvementIdeas}
-              onChange={(v) => handleChange("q11_improvementIdeas", v)}
-            />
-          </section>
-
-          <section className="card">
-            <h2>👁️ Fresh Eyes Questions</h2>
-            <Textarea
-              label="12. Điều gì em thấy Eventus làm khác so với những chỗ em từng biết/nghe?"
-              value={formData.q12_eventusDifference}
-              onChange={(v) => handleChange("q12_eventusDifference", v)}
-            />
-            <Textarea
-              label="13. Có điều gì em nghĩ 'sao lại làm như vậy nhỉ?' trong 30 ngày qua không?"
-              value={formData.q13_questionedProcess}
-              onChange={(v) => handleChange("q13_questionedProcess", v)}
-            />
-            <Textarea
-              label="14. Nếu bạn em hỏi về Eventus, em sẽ kể điều gì đầu tiên?"
-              value={formData.q14_firstStory}
-              onChange={(v) => handleChange("q14_firstStory", v)}
-            />
-            <Textarea
-              label="15. Có thứ gì em mong đợi sẽ có nhưng không thấy, hoặc ngược lại?"
-              value={formData.q15_expectationGap}
-              onChange={(v) => handleChange("q15_expectationGap", v)}
-            />
-          </section>
-
-          <section className="card">
-            <h2>🎯 Nhìn từ bên ngoài vào</h2>
-            <Textarea
-              label="16. Theo em, khách hàng/đối tác sẽ ấn tượng gì nhất khi làm việc với Eventus?"
-              value={formData.q16_partnerImpression}
-              onChange={(v) => handleChange("q16_partnerImpression", v)}
-            />
-            <Textarea
-              label="17. Có điều gì em thấy 'nếu em là khách hàng thì em sẽ muốn...' không?"
-              value={formData.q17_customerWish}
-              onChange={(v) => handleChange("q17_customerWish", v)}
-            />
-          </section>
-
-          <section className="card">
-            <h2>🚀 Next Steps (25%)</h2>
-            <Textarea
-              label="18. Em muốn học skill gì tiếp theo?"
-              required
-              value={formData.q18_nextSkill}
-              onChange={(v) => handleChange("q18_nextSkill", v)}
-              error={errors.q18_nextSkill}
-            />
-            <div className="field">
-              <label className="label">
-                19. Có team nào em muốn tìm hiểu thêm không?
-              </label>
-              <div className="choices">
-                {teamOptions.map((team) => (
-                  <label key={team} className="choice">
-                    <input
-                      type="checkbox"
-                      checked={formData.q19_interestedTeams.includes(team)}
-                      onChange={() => handleTeamToggle(team)}
-                    />
-                    <span>{team}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            <Textarea
-              label="20. 60 ngày tới em mong muốn gì?"
-              required
-              value={formData.q20_next60Days}
-              onChange={(v) => handleChange("q20_next60Days", v)}
-              error={errors.q20_next60Days}
-            />
-            <Textarea
-              label="21. Có điều gì khác em muốn chia sẻ không?"
-              value={formData.q21_otherSharing}
-              onChange={(v) => handleChange("q21_otherSharing", v)}
-            />
-          </section>
-
-          <section className="card submit-card">
-            <button type="submit" disabled={submitState === "submitting"}>
-              {submitState === "submitting" ? "Đang gửi..." : "GỬI BÀI THU HOẠCH"}
-            </button>
-            {submitMessage && (
-              <p className={submitState === "success" ? "ok" : "error"}>
-                {submitMessage}
-              </p>
-            )}
-          </section>
-        </form>
-      </div>
-    </div>
+          <Paper
+            elevation={0}
+            sx={{
+              p: { xs: 2.5, md: 3 },
+              borderRadius: 4,
+              border: "1px solid",
+              borderColor: "divider",
+              background: "linear-gradient(120deg, rgba(30,58,138,0.07), rgba(244,114,182,0.06))"
+            }}
+          >
+            <Stack spacing={1.5} alignItems="center">
+              <Button
+                type="submit"
+                variant="contained"
+                size="large"
+                endIcon={<SendRoundedIcon />}
+                disabled={submitState === "submitting"}
+              >
+                {submitState === "submitting" ? "Đang gửi..." : "GỬI BÀI THU HOẠCH"}
+              </Button>
+              <Typography variant="body2" color="text.secondary">
+                Sau khi gửi, manager sẽ schedule meeting 1-1 với bạn trong vòng 3-5 ngày.
+              </Typography>
+              {submitState === "error" && submitMessage ? (
+                <Alert severity="error" sx={{ width: "100%" }}>
+                  {submitMessage}
+                </Alert>
+              ) : null}
+            </Stack>
+          </Paper>
+        </Box>
+      </Container>
+    </LocalizationProvider>
   );
 }
 
-function Input({ label, required, value, onChange, type = "text", error }) {
+function MultiLineField({ label, required, value, onChange, onBlur, errorMessage }) {
   return (
-    <div className="field">
-      <label className={`label ${required ? "required" : ""}`}>{label}</label>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={error ? "invalid" : ""}
-      />
-      {error && <p className="error">Trường bắt buộc.</p>}
-    </div>
+    <TextField
+      label={label}
+      multiline
+      minRows={4}
+      required={required}
+      fullWidth
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      error={Boolean(errorMessage)}
+      helperText={errorMessage || " "}
+    />
   );
 }
 
-function Textarea({ label, required, value, onChange, error }) {
+function SectionCard({ title, children }) {
   return (
-    <div className="field">
-      <label className={`label ${required ? "required" : ""}`}>{label}</label>
-      <textarea
-        rows="4"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={error ? "invalid" : ""}
-      />
-      {error && <p className="error">Trường bắt buộc.</p>}
-    </div>
+    <Paper
+      elevation={0}
+      sx={{
+        p: { xs: 2.5, md: 3 },
+        mb: 2.5,
+        borderRadius: 4,
+        border: "1px solid",
+        borderColor: "divider"
+      }}
+    >
+      <Typography variant="h6" fontWeight={800} mb={2}>
+        {title}
+      </Typography>
+      {children}
+    </Paper>
   );
 }
 
 export default App;
+
