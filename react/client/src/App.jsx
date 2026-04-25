@@ -18,7 +18,9 @@ import {
   RadioGroup,
   Stack,
   TextField,
-  Typography
+  Typography,
+  useMediaQuery,
+  useTheme
 } from "@mui/material";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
@@ -149,6 +151,19 @@ function validateForm(data) {
 }
 
 function App() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const inputSize = isMobile ? "small" : "medium";
+  const choiceSx = {
+    m: 0,
+    px: 1,
+    py: 0.5,
+    borderRadius: 1.5,
+    border: "1px solid",
+    borderColor: "divider",
+    alignItems: "flex-start"
+  };
+
   const navigate = useNavigate();
   const [formData, setFormData] = useState(initialFormData);
   const [errors, setErrors] = useState({});
@@ -273,29 +288,33 @@ function App() {
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+      <Container
+        maxWidth="lg"
+        sx={{ py: { xs: 2, md: 6 }, pb: { xs: 12, md: 6 }, px: { xs: 1.25, sm: 2, md: 3 } }}
+      >
         <Paper
           elevation={0}
           sx={{
-            p: { xs: 2.5, md: 4 },
+            p: { xs: 2, md: 4 },
             borderRadius: 4,
             background: "linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 52%, #0f766e 100%)",
             color: "white",
-            mb: 3
+            mb: { xs: 2, md: 3 }
           }}
         >
-          <Typography variant="h4" fontWeight={800} gutterBottom>
+          <Typography variant={isMobile ? "h5" : "h4"} fontWeight={800} gutterBottom>
             EVENTUS - Bài Thu Hoạch 30 Ngày
           </Typography>
-          <Typography sx={{ opacity: 0.95 }}>
+          <Typography sx={{ opacity: 0.95, fontSize: { xs: 14, md: 16 } }}>
             Chia sẻ trải nghiệm và góc nhìn của bạn sau 30 ngày đầu tiên tại Eventus.
           </Typography>
           <Alert
             severity="info"
             sx={{
-              mt: 2,
+              mt: 1.5,
               bgcolor: "rgba(255,255,255,0.15)",
               color: "white",
+              fontSize: { xs: 13, md: 14 },
               "& .MuiAlert-icon": { color: "white" }
             }}
           >
@@ -305,12 +324,13 @@ function App() {
         </Paper>
 
         <Box component="form" onSubmit={onSubmit}>
-          <SectionCard title="👤 Thông tin cơ bản">
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={6}>
+          <SectionCard title="👤 Thông tin cơ bản" isMobile={isMobile}>
+            {isMobile ? (
+              <Stack spacing={1.25}>
                 <TextField
                   label="Họ tên"
                   required
+                  size={inputSize}
                   fullWidth
                   value={formData.fullName}
                   onChange={(e) => handleChange("fullName", e.target.value)}
@@ -318,11 +338,10 @@ function App() {
                   error={Boolean(errors.fullName)}
                   helperText={errors.fullName || " "}
                 />
-              </Grid>
-              <Grid item xs={12} md={6}>
                 <TextField
                   label="Vị trí"
                   required
+                  size={inputSize}
                   fullWidth
                   value={formData.position}
                   onChange={(e) => handleChange("position", e.target.value)}
@@ -330,11 +349,10 @@ function App() {
                   error={Boolean(errors.position)}
                   helperText={errors.position || " "}
                 />
-              </Grid>
-              <Grid item xs={12} md={6}>
                 <TextField
                   label="Manager trực tiếp"
                   required
+                  size={inputSize}
                   fullWidth
                   value={formData.manager}
                   onChange={(e) => handleChange("manager", e.target.value)}
@@ -342,8 +360,6 @@ function App() {
                   error={Boolean(errors.manager)}
                   helperText={errors.manager || " "}
                 />
-              </Grid>
-              <Grid item xs={12} md={6}>
                 <DatePicker
                   label="Ngày bắt đầu"
                   value={formData.startDate ? dayjs(formData.startDate, "YYYY-MM-DD", true) : null}
@@ -358,6 +374,7 @@ function App() {
                   slotProps={{
                     textField: {
                       required: true,
+                      size: inputSize,
                       fullWidth: true,
                       onBlur: () => handleBlur("startDate"),
                       error: Boolean(errors.startDate),
@@ -365,11 +382,77 @@ function App() {
                     }
                   }}
                 />
+              </Stack>
+            ) : (
+              <Grid container spacing={{ xs: 1.25, md: 2 }}>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    label="Họ tên"
+                    required
+                    size={inputSize}
+                    fullWidth
+                    value={formData.fullName}
+                    onChange={(e) => handleChange("fullName", e.target.value)}
+                    onBlur={() => handleBlur("fullName")}
+                    error={Boolean(errors.fullName)}
+                    helperText={errors.fullName || " "}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    label="Vị trí"
+                    required
+                    size={inputSize}
+                    fullWidth
+                    value={formData.position}
+                    onChange={(e) => handleChange("position", e.target.value)}
+                    onBlur={() => handleBlur("position")}
+                    error={Boolean(errors.position)}
+                    helperText={errors.position || " "}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <TextField
+                    label="Manager trực tiếp"
+                    required
+                    size={inputSize}
+                    fullWidth
+                    value={formData.manager}
+                    onChange={(e) => handleChange("manager", e.target.value)}
+                    onBlur={() => handleBlur("manager")}
+                    error={Boolean(errors.manager)}
+                    helperText={errors.manager || " "}
+                  />
+                </Grid>
+                <Grid item xs={12} md={6}>
+                  <DatePicker
+                    label="Ngày bắt đầu"
+                    value={formData.startDate ? dayjs(formData.startDate, "YYYY-MM-DD", true) : null}
+                    onChange={(newValue) => {
+                      const nextValue =
+                        newValue && dayjs(newValue).isValid()
+                          ? dayjs(newValue).format("YYYY-MM-DD")
+                          : "";
+                      handleChange("startDate", nextValue);
+                    }}
+                    disableFuture
+                    slotProps={{
+                      textField: {
+                        required: true,
+                        size: inputSize,
+                        fullWidth: true,
+                        onBlur: () => handleBlur("startDate"),
+                        error: Boolean(errors.startDate),
+                        helperText: errors.startDate || " "
+                      }
+                    }}
+                  />
+                </Grid>
               </Grid>
-            </Grid>
+            )}
           </SectionCard>
 
-          <SectionCard title="🌟 Journey của em (40%)">
+          <SectionCard title="🌟 Journey của em (40%)" isMobile={isMobile}>
             <Stack spacing={2}>
               <MultiLineField
                 label="5. Ba điều em học được nhiều nhất trong 30 ngày qua?"
@@ -401,9 +484,16 @@ function App() {
                   value={formData.q8_confidence}
                   onChange={(e) => handleChange("q8_confidence", e.target.value)}
                   onBlur={() => handleBlur("q8_confidence")}
+                  sx={{ gap: 1 }}
                 >
                   {confidenceOptions.map((option) => (
-                    <FormControlLabel key={option} value={option} control={<Radio />} label={option} />
+                    <FormControlLabel
+                      key={option}
+                      value={option}
+                      control={<Radio />}
+                      label={option}
+                      sx={choiceSx}
+                    />
                   ))}
                 </RadioGroup>
                 <FormHelperText>{errors.q8_confidence || " "}</FormHelperText>
@@ -411,7 +501,7 @@ function App() {
             </Stack>
           </SectionCard>
 
-          <SectionCard title="👀 Quan sát xung quanh (35%)">
+          <SectionCard title="👀 Quan sát xung quanh (35%)" isMobile={isMobile}>
             <Stack spacing={2}>
               <MultiLineField
                 label="9. Điều gì em thấy hay nhất ở cách làm việc của Eventus?"
@@ -438,7 +528,7 @@ function App() {
             </Stack>
           </SectionCard>
 
-          <SectionCard title="👁️ Fresh Eyes Questions">
+          <SectionCard title="👁️ Fresh Eyes Questions" isMobile={isMobile}>
             <Stack spacing={2}>
               <MultiLineField
                 label="12. Điều gì em thấy Eventus làm khác so với những chỗ em từng biết/nghe?"
@@ -471,7 +561,7 @@ function App() {
             </Stack>
           </SectionCard>
 
-          <SectionCard title="🎯 Nhìn từ bên ngoài vào">
+          <SectionCard title="🎯 Nhìn từ bên ngoài vào" isMobile={isMobile}>
             <Stack spacing={2}>
               <MultiLineField
                 label="16. Theo em, khách hàng/đối tác sẽ ấn tượng gì nhất khi làm việc với Eventus?"
@@ -490,7 +580,7 @@ function App() {
             </Stack>
           </SectionCard>
 
-          <SectionCard title="🚀 Next Steps (25%)">
+          <SectionCard title="🚀 Next Steps (25%)" isMobile={isMobile}>
             <Stack spacing={2}>
               <MultiLineField
                 label="18. Em muốn học skill gì tiếp theo?"
@@ -502,7 +592,7 @@ function App() {
               />
               <FormControl>
                 <FormLabel>19. Có team nào em muốn tìm hiểu thêm không?</FormLabel>
-                <FormGroup>
+                <FormGroup sx={{ gap: 1 }}>
                   {teamOptions.map((team) => (
                     <FormControlLabel
                       key={team}
@@ -513,6 +603,7 @@ function App() {
                         />
                       }
                       label={team}
+                      sx={choiceSx}
                     />
                   ))}
                 </FormGroup>
@@ -538,20 +629,25 @@ function App() {
           <Paper
             elevation={0}
             sx={{
-              p: { xs: 2.5, md: 3 },
+              p: { xs: 1.75, md: 3 },
               borderRadius: 4,
               border: "1px solid",
               borderColor: "divider",
-              background: "linear-gradient(120deg, rgba(30,58,138,0.07), rgba(244,114,182,0.06))"
+              background: "linear-gradient(120deg, rgba(30,58,138,0.07), rgba(244,114,182,0.06))",
+              position: { xs: "sticky", md: "static" },
+              bottom: { xs: 8, md: "auto" },
+              zIndex: { xs: 3, md: "auto" },
+              backdropFilter: "blur(8px)"
             }}
           >
-            <Stack spacing={1.5} alignItems="center">
+            <Stack spacing={1.5} alignItems={isMobile ? "stretch" : "center"}>
               <Button
                 type="submit"
                 variant="contained"
                 size="large"
                 endIcon={<SendRoundedIcon />}
                 disabled={submitState === "submitting"}
+                fullWidth={isMobile}
               >
                 {submitState === "submitting" ? "Đang gửi..." : "GỬI BÀI THU HOẠCH"}
               </Button>
@@ -572,11 +668,15 @@ function App() {
 }
 
 function MultiLineField({ label, required, value, onChange, onBlur, errorMessage }) {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+
   return (
     <TextField
       label={label}
       multiline
-      minRows={4}
+      size={isMobile ? "small" : "medium"}
+      minRows={isMobile ? 3 : 4}
       required={required}
       fullWidth
       value={value}
@@ -588,19 +688,19 @@ function MultiLineField({ label, required, value, onChange, onBlur, errorMessage
   );
 }
 
-function SectionCard({ title, children }) {
+function SectionCard({ title, children, isMobile = false }) {
   return (
     <Paper
       elevation={0}
       sx={{
-        p: { xs: 2.5, md: 3 },
-        mb: 2.5,
+        p: { xs: 1.5, md: 3 },
+        mb: { xs: 1.5, md: 2.5 },
         borderRadius: 4,
         border: "1px solid",
         borderColor: "divider"
       }}
     >
-      <Typography variant="h6" fontWeight={800} mb={2}>
+      <Typography variant={isMobile ? "subtitle1" : "h6"} fontWeight={800} mb={{ xs: 1.25, md: 2 }}>
         {title}
       </Typography>
       {children}
@@ -609,4 +709,3 @@ function SectionCard({ title, children }) {
 }
 
 export default App;
-

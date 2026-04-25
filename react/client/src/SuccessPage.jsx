@@ -6,21 +6,25 @@ import {
   Container,
   Paper,
   Stack,
-  Typography
+  Typography,
+  useMediaQuery,
+  useTheme
 } from "@mui/material";
 
 function SuccessPage() {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const { search } = useLocation();
   const params = new URLSearchParams(search);
   const submissionId = params.get("id") || "";
   const row = params.get("row") || "";
 
   return (
-    <Container maxWidth="sm" sx={{ py: { xs: 5, md: 10 } }}>
+    <Container maxWidth="sm" sx={{ py: { xs: 3, md: 10 }, px: { xs: 1.25, sm: 2 } }}>
       <Paper
         elevation={0}
         sx={{
-          p: { xs: 3, md: 4 },
+          p: { xs: 2.25, md: 4 },
           borderRadius: 4,
           border: "1px solid",
           borderColor: "divider",
@@ -30,8 +34,8 @@ function SuccessPage() {
         <Stack spacing={2} alignItems="center">
           <Box
             sx={{
-              width: 84,
-              height: 84,
+              width: { xs: 68, md: 84 },
+              height: { xs: 68, md: 84 },
               borderRadius: "50%",
               bgcolor: "success.light",
               color: "success.dark",
@@ -39,9 +43,9 @@ function SuccessPage() {
               placeItems: "center"
             }}
           >
-            <CheckCircleRoundedIcon sx={{ fontSize: 52 }} />
+            <CheckCircleRoundedIcon sx={{ fontSize: { xs: 42, md: 52 } }} />
           </Box>
-          <Typography variant="h4" fontWeight={800}>
+          <Typography variant={isMobile ? "h5" : "h4"} fontWeight={800}>
             Gửi thành công
           </Typography>
           <Typography color="text.secondary">
@@ -57,7 +61,7 @@ function SuccessPage() {
               Mã phản hồi: <strong>{submissionId}</strong>
             </Typography>
           ) : null}
-          <Button component={RouterLink} to="/" variant="contained" size="large">
+          <Button component={RouterLink} to="/" variant="contained" size="large" fullWidth={isMobile}>
             Gửi thêm phản hồi khác
           </Button>
         </Stack>
@@ -67,4 +71,3 @@ function SuccessPage() {
 }
 
 export default SuccessPage;
-
